@@ -2,7 +2,7 @@ import * as readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 
 // ==========================================
-// 1. DATA TYPES & IN-MEMORY STORAGE
+// 1. DATA STRUCTURES & IN-MEMORY STORAGE
 // ==========================================
 type MenuCategory = "Food" | "Beverage" | "Snack";
 
@@ -14,7 +14,6 @@ interface MenuItem {
   stock: number;
 }
 
-// Initial seed data (In-Memory Array of Objects)
 const menuItems: MenuItem[] = [
   { id: "M001", name: "Nasi Goreng", category: "Food", price: 15000, stock: 20 },
   { id: "M002", name: "Es Teh Manis", category: "Beverage", price: 5000, stock: 35 },
@@ -24,25 +23,41 @@ const menuItems: MenuItem[] = [
 const rl = readline.createInterface({ input, output });
 
 // ==========================================
-// 2. HELPER FUNCTIONS (VALIDATION)
+// 2. HELPER & VALIDATION FUNCTIONS
 // ==========================================
-function isValidCategory(value: string): value is MenuCategory {
-  return value === "Food" || value === "Beverage" || value === "Snack";
+function isValidCategory(category: string): category is MenuCategory {
+  return category === "Food" || category === "Beverage" || category === "Snack";
 }
 
 function generateNextId(): string {
-  if (menuItems.length === 0) return "M001";
-  const lastIdNum = Math.max(
-    ...menuItems.map((item) => parseInt(item.id.replace("M", ""), 10) || 0)
+  if (menuItems.length === 0) {
+    return "M001";
+  }
+  const numericIds = menuItems.map(
+    (item) => parseInt(item.id.replace("M", ""), 10) || 0
   );
-  return `M${String(lastIdNum + 1).padStart(3, "0")}`;
+  const maxId = Math.max(...numericIds);
+  return `M${String(maxId + 1).padStart(3, "0")}`;
+}
+
+function displayMainMenu(): void {
+  console.log("\n========================================");
+  console.log("  CANTEEN CASHIER CONSOLE APP (v1.0)");
+  console.log("========================================");
+  console.log("1. Add New Menu Item (Create)");
+  console.log("2. View All Menu Items (Read)");
+  console.log("3. Update Menu Item (Update)");
+  console.log("4. Delete Menu Item (Delete)");
+  console.log("5. Search Menu Items (Search)");
+  console.log("0. Exit Application");
+  console.log("========================================");
 }
 
 // ==========================================
-// 3. CRUD FUNCTIONS
+// 3. CRUD & SEARCH FEATURES
 // ==========================================
 
-// [CREATE] Add new menu item with basic input validation
+// [CREATE] Add new menu item with defensive input validation & auto ID
 async function createMenuItem(): Promise<void> {
   console.log("\n--- ADD NEW MENU ITEM ---");
 
@@ -56,21 +71,21 @@ async function createMenuItem(): Promise<void> {
     await rl.question("Enter category (Food / Beverage / Snack): ")
   ).trim();
   if (!isValidCategory(categoryInput)) {
-    console.log("❌ Error: Invalid category. Must be 'Food', 'Beverage', or 'Snack'.");
+    console.log("❌ Error: Invalid category. Choose Food, Beverage, or Snack.");
     return;
   }
 
-  const priceInput = await rl.question("Enter price (Rp): ");
+  const priceInput = (await rl.question("Enter price (Rp): ")).trim();
   const price = Number(priceInput);
-  if (isNaN(price) || price <= 0) {
-    console.log("❌ Error: Price must be a positive number.");
+  if (!priceInput || Number.isNaN(price) || price <= 0) {
+    console.log("❌ Error: Price must be a valid number greater than 0.");
     return;
   }
 
-  const stockInput = await rl.question("Enter initial stock: ");
+  const stockInput = (await rl.question("Enter initial stock: ")).trim();
   const stock = Number(stockInput);
-  if (!Number.isInteger(stock) || stock < 0) {
-    console.log("❌ Error: Stock must be a non-negative integer.");
+  if (!stockInput || Number.isNaN(stock) || !Number.isInteger(stock) || stock < 0) {
+    console.log("❌ Error: Stock must be a non-negative whole number.");
     return;
   }
 
@@ -86,99 +101,142 @@ async function createMenuItem(): Promise<void> {
   console.log(`✅ Success! Item '${newItem.name}' added with ID ${newItem.id}.`);
 }
 
-// [READ] Display all menu items in a clean table format
-function readAllMenuItems(): void {
+// [READ] Display all items in a formatted table + optional single-item detail lookup by ID
+async function readAllMenuItems(): Promise<void> {
   console.log("\n--- CANTEEN MENU LIST ---");
+
   if (menuItems.length === 0) {
-    console.log("ℹ️  Menu is currently empty.");
+    console.log("ℹ️ No menu items available.");
     return;
   }
 
-  console.table(
-    menuItems.map((item) => ({
-      ID: item.id,
-      Name: item.name,
-      Category: item.category,
-      "Price (Rp)": item.price.toLocaleString("id-ID"),
-      Stock: item.stock,
-    }))
-  );
+  const formattedTable = menuItems.map((item) => ({
+    ID: item.id,
+    Name: item.name,
+    Category: item.category,
+    Price: `Rp ${item.price.toLocaleString("id-ID")}`,
+    Stock: item.stock,
+  }));
+
+  console.table(formattedTable);
+
+  const detailId = (
+    await rl.question("Enter Menu ID to view details (or press Enter to return): ")
+  )
+    .trim()
+    .toUpperCase();
+
+  if (!detailId) {
+    return;
+  }
+
+  const foundItem = menuItems.find((item) => item.id.toUpperCase() === detailId);
+  if (!foundItem) {
+    console.log(`❌ Error: Item with ID '${detailId}' not found.`);
+    return;
+  }
+
+  console.log("\n--- MENU ITEM DETAILS ---");
+  console.log(`ID       : ${foundItem.id}`);
+  console.log(`Name     : ${foundItem.name}`);
+  console.log(`Category : ${foundItem.category}`);
+  console.log(`Price    : Rp ${foundItem.price.toLocaleString("id-ID")}`);
+  console.log(`Stock    : ${foundItem.stock} unit(s)`);
 }
 
-// [UPDATE] Edit existing menu item by ID
+// [UPDATE] Edit existing item by ID (shows old values, blank input skips field)
 async function updateMenuItemById(): Promise<void> {
   console.log("\n--- UPDATE MENU ITEM ---");
-  readAllMenuItems();
 
-  const id = (await rl.question("Enter Item ID to update (e.g., M001): "))
-    .trim()
-    .toUpperCase();
-  const item = menuItems.find((m) => m.id === id);
-
-  if (!item) {
-    console.log(`❌ Error: Item with ID '${id}' not found.`);
+  if (menuItems.length === 0) {
+    console.log("ℹ️ No menu items available to update.");
     return;
   }
 
-  console.log(`Editing: ${item.name} (Leave blank to keep current value)`);
+  const targetId = (await rl.question("Enter Menu ID to update: ")).trim().toUpperCase();
+  const target = menuItems.find((item) => item.id.toUpperCase() === targetId);
 
-  const newName = (await rl.question(`New name [${item.name}]: `)).trim();
-  if (newName) item.name = newName;
+  if (!target) {
+    console.log(`❌ Error: Item with ID '${targetId}' not found.`);
+    return;
+  }
 
-  const newCategory = (
-    await rl.question(`New category (Food/Beverage/Snack) [${item.category}]: `)
+  console.log("ℹ️ Press Enter on any field to keep its current value.");
+
+  const newNameInput = (await rl.question(`Enter new name (${target.name}): `)).trim();
+  const updatedName = newNameInput !== "" ? newNameInput : target.name;
+
+  const newCategoryInput = (
+    await rl.question(`Enter new category [Food/Beverage/Snack] (${target.category}): `)
   ).trim();
-  if (newCategory) {
-    if (isValidCategory(newCategory)) {
-      item.category = newCategory;
-    } else {
-      console.log("⚠️  Invalid category input. Keeping previous category.");
+  let updatedCategory: MenuCategory = target.category;
+  if (newCategoryInput !== "") {
+    if (!isValidCategory(newCategoryInput)) {
+      console.log("❌ Error: Invalid category. Update aborted.");
+      return;
     }
+    updatedCategory = newCategoryInput;
   }
 
-  const newPriceStr = (await rl.question(`New price [${item.price}]: `)).trim();
-  if (newPriceStr) {
-    const newPrice = Number(newPriceStr);
-    if (!isNaN(newPrice) && newPrice > 0) {
-      item.price = newPrice;
-    } else {
-      console.log("⚠️  Invalid price input. Keeping previous price.");
+  const newPriceInput = (await rl.question(`Enter new price (${target.price}): `)).trim();
+  let updatedPrice = target.price;
+  if (newPriceInput !== "") {
+    const parsedPrice = Number(newPriceInput);
+    if (Number.isNaN(parsedPrice) || parsedPrice <= 0) {
+      console.log("❌ Error: Price must be a valid number greater than 0. Update aborted.");
+      return;
     }
+    updatedPrice = parsedPrice;
   }
 
-  const newStockStr = (await rl.question(`New stock [${item.stock}]: `)).trim();
-  if (newStockStr) {
-    const newStock = Number(newStockStr);
-    if (Number.isInteger(newStock) && newStock >= 0) {
-      item.stock = newStock;
-    } else {
-      console.log("⚠️  Invalid stock input. Keeping previous stock.");
+  const newStockInput = (await rl.question(`Enter new stock (${target.stock}): `)).trim();
+  let updatedStock = target.stock;
+  if (newStockInput !== "") {
+    const parsedStock = Number(newStockInput);
+    if (
+      Number.isNaN(parsedStock) ||
+      !Number.isInteger(parsedStock) ||
+      parsedStock < 0
+    ) {
+      console.log("❌ Error: Stock must be a non-negative whole number. Update aborted.");
+      return;
     }
+    updatedStock = parsedStock;
   }
 
-  console.log(`✅ Success! Item '${item.id}' has been updated.`);
+  target.name = updatedName;
+  target.category = updatedCategory;
+  target.price = updatedPrice;
+  target.stock = updatedStock;
+
+  console.log(`✅ Success! Item '${target.id}' (${target.name}) has been updated.`);
 }
 
-// [DELETE] Remove menu item by ID with confirmation
+// [DELETE] Remove item by ID using findIndex(), y/n confirmation, and splice()
 async function deleteMenuItemById(): Promise<void> {
   console.log("\n--- DELETE MENU ITEM ---");
-  readAllMenuItems();
 
-  const id = (await rl.question("Enter Item ID to delete (e.g., M001): "))
-    .trim()
-    .toUpperCase();
-  const index = menuItems.findIndex((m) => m.id === id);
-
-  if (index === -1) {
-    console.log(`❌ Error: Item with ID '${id}' not found.`);
+  if (menuItems.length === 0) {
+    console.log("ℹ️ No menu items available to delete.");
     return;
   }
 
-  const target = menuItems[index];
-  if (!target) return;
+  const targetId = (await rl.question("Enter Menu ID to delete: ")).trim().toUpperCase();
+  const index = menuItems.findIndex((item) => item.id.toUpperCase() === targetId);
+
+  if (index === -1) {
+    console.log(`❌ Error: Item with ID '${targetId}' not found.`);
+    return;
+  }
+
+  const targetItem = menuItems[index];
+  if (!targetItem) {
+    return;
+  }
+
   const confirm = (
     await rl.question(
-      `Are you sure you want to delete '${target.name}' (${target.id})? (y/n): `
+      `Are you sure you want to delete '${targetItem.name}' (${targetItem.id})? (y/n): `
     )
   )
     .trim()
@@ -186,63 +244,124 @@ async function deleteMenuItemById(): Promise<void> {
 
   if (confirm === "y" || confirm === "yes") {
     menuItems.splice(index, 1);
-    console.log(`✅ Success! Item '${target.name}' (${target.id}) deleted.`);
+    console.log(`✅ Success! Item '${targetItem.name}' (${targetItem.id}) deleted.`);
   } else {
-    console.log("ℹ️  Deletion cancelled.");
+    console.log("ℹ️ Deletion cancelled.");
   }
 }
 
-// [SEARCH] Stub for Progress 4
-function searchMenuItems(): void {
-  console.log("\nℹ️  Search feature will be implemented in Progress 4.");
+// [SEARCH] Case-insensitive keyword search + optional category filter + result count
+async function searchMenuItems(): Promise<void> {
+  console.log("\n--- SEARCH MENU ITEMS ---");
+
+  const keyword = (await rl.question("Enter item ID or name keyword: ")).trim();
+  if (!keyword) {
+    console.log("❌ Error: Search keyword cannot be empty.");
+    return;
+  }
+
+  const categoryInput = (
+    await rl.question(
+      "Filter by category (Food / Beverage / Snack, or press Enter for all): "
+    )
+  ).trim();
+
+  if (categoryInput !== "" && !isValidCategory(categoryInput)) {
+    console.log("❌ Error: Invalid category filter. Use Food, Beverage, or Snack.");
+    return;
+  }
+
+  const lowerKeyword = keyword.toLowerCase();
+  const results = menuItems.filter((item) => {
+    const matchesKeyword =
+      item.id.toLowerCase().includes(lowerKeyword) ||
+      item.name.toLowerCase().includes(lowerKeyword);
+    const matchesCategory = categoryInput === "" || item.category === categoryInput;
+    return matchesKeyword && matchesCategory;
+  });
+
+  if (results.length === 0) {
+    console.log(`ℹ️ No menu items found matching '${keyword}'.`);
+    return;
+  }
+
+  console.log(`\n✅ Found ${results.length} matching item(s):`);
+  let totalFilteredStock = 0;
+
+  // Standard 'for' loop with 3-level nested 'if' and compound assignment (+=)
+  for (let i = 0; i < results.length; i++) {
+    const current = results[i];
+    if (current) {
+      if (current.stock >= 0) {
+        if (current.price > 0) {
+          totalFilteredStock += current.stock;
+        }
+      }
+    }
+  }
+
+  // 'for...of' loop to format display table
+  const formattedResults: Array<{
+    ID: string;
+    Name: string;
+    Category: MenuCategory;
+    Price: string;
+    Stock: number;
+  }> = [];
+
+  for (const item of results) {
+    formattedResults.push({
+      ID: item.id,
+      Name: item.name,
+      Category: item.category,
+      Price: `Rp ${item.price.toLocaleString("id-ID")}`,
+      Stock: item.stock,
+    });
+  }
+
+  console.table(formattedResults);
+  console.log(`📦 Total stock across matched item(s): ${totalFilteredStock} unit(s).`);
 }
 
 // ==========================================
-// 4. MAIN MENU LOOP
+// 4. MAIN APPLICATION LOOP
 // ==========================================
 async function main(): Promise<void> {
   let isRunning = true;
 
-  while (isRunning) {
-    console.log("\n========================================");
-    console.log("   CANTEEN CASHIER CONSOLE APP (v0.3)   ");
-    console.log("========================================");
-    console.log("1. Add New Menu Item (Create)");
-    console.log("2. View All Menu Items (Read)");
-    console.log("3. Update Menu Item (Update)");
-    console.log("4. Delete Menu Item (Delete)");
-    console.log("5. Search Menu Items (Coming Soon)");
-    console.log("0. Exit");
-    console.log("========================================");
+  try {
+    while (isRunning) {
+      displayMainMenu();
+      const choice = (await rl.question("Select an option (0-5): ")).trim();
 
-    const choice = (await rl.question("Select an option (0-5): ")).trim();
-
-    switch (choice) {
-      case "1":
-        await createMenuItem();
-        break;
-      case "2":
-        readAllMenuItems();
-        break;
-      case "3":
-        await updateMenuItemById();
-        break;
-      case "4":
-        await deleteMenuItemById();
-        break;
-      case "5":
-        searchMenuItems();
-        break;
-      case "0":
-        console.log("👋 Thank you for using Canteen Cashier Console App!");
-        isRunning = false;
-        break;
-      default:
-        console.log("❌ Invalid option. Please enter a number between 0 and 5.");
+      switch (choice) {
+        case "1":
+          await createMenuItem();
+          break;
+        case "2":
+          await readAllMenuItems();
+          break;
+        case "3":
+          await updateMenuItemById();
+          break;
+        case "4":
+          await deleteMenuItemById();
+          break;
+        case "5":
+          await searchMenuItems();
+          break;
+        case "0":
+          isRunning = false;
+          console.log("\nThank you for using Canteen Cashier Console App. Goodbye!");
+          break;
+        default:
+          console.log("❌ Invalid option. Please enter a number between 0 and 5.");
+          break;
+      }
     }
+  } finally {
+    rl.close();
   }
-
-  rl.close();
 }
 
 main();
