@@ -30,12 +30,13 @@ Aplikasi kasir kantin berbasis terminal (*console*) menggunakan TypeScript untuk
 - **Delete**: Menghapus data menu berdasarkan ID dengan konfirmasi `Y/N`.
 - **Search**: Mencari menu berdasarkan kata kunci (*case-insensitive*) yang dipadukan dengan filter tambahan (kategori atau batas harga).
 
-## Pembagian Tugas & Kontribusi Anggota
-| Nama & NIM | Akun GitHub | Fitur / Bagian Kode yang Dikerjakan | Link Pull Request Utama |
+## Team Member Contribution (Synced with Chapter 3.2)
+
+| Name & NIM | GitHub Account | Features / Code Sections Worked On | Main Pull Request Link |
 | :--- | :--- | :--- | :--- |
-| Fadhel Naiem Azziqri<br>NIM: 263140700111011 | @FadhelNaiemSuper | Repository setup, Data Structure (`MenuItem`) & Seed Data, Main Menu Loop, Create Feature & Input Validation | https://github.com/FadhelNaiemSuper/UAS-Pemdas/pull/2 |
-| Valen Abiyyu Robiansyah<br>NIM: 263140700111033 | @Ilukato | read Feature (All & Detail by ID), Update Feature, Flowchart (Chapter II) & Report Chapter I | https://github.com/FadhelNaiemSuper/UAS-Pemdas/pull/1 |
-| Firdaus Ivan Maulana<br>NIM: 263140700111005 | @ivanyourbea | Delete Feature (with Y/N confirmation), Search Feature (Keyword + Filter), Operator Integration & README.md | https://github.com/FadhelNaiemSuper/UAS-Pemdas/pull/1 
+| **Fadhel Naiem Azziqri**<br>NIM: `263140700111011` | [@FadhelNaiemSuper](https://github.com/FadhelNaiemSuper) | Repository setup, `MenuItem` data structure, `while` + `switch-case` Main Menu loop, `createMenuItem()` with defensive validation & `generateNextId()`, `readAllMenuItems()`, `updateMenuItemById()`, `deleteMenuItemById()`, and `searchMenuItems()` (case-insensitive keyword + category filter + result count); documented Chapters 1–3 & Screenshots 1–6. | [PR #1](https://github.com/FadhelNaiemSuper/UAS-Pemdas/pull/1), [PR #6](https://github.com/FadhelNaiemSuper/UAS-Pemdas/pull/6) |
+| **Valen Abiyyu Robiansyah**<br>NIM: `263140700111033` | [@Ilukato](https://github.com/Ilukato) | Reviewed PRs, verified Read/Update/Search edge cases and validation guards, and updated `README.md` documentation. | [Repo PRs](https://github.com/FadhelNaiemSuper/UAS-Pemdas/pulls) |
+| **Firdaus Ivan Maulana**<br>NIM: `263140700111005` | [@ivanyourbea](https://github.com/ivanyourbea) | Reviewed PRs, tested Delete confirmation (`y/n`) & Search filter flows, and synced `README.md` progress status. | [Repo PRs](https://github.com/FadhelNaiemSuper/UAS-Pemdas/pulls) | 
 
 |- Progress 2: Flowchart & Chapter II description completed by Valen (@Ilukato)
 
