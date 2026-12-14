@@ -14,6 +14,14 @@ interface MenuItem {
   stock: number;
 }
 
+interface TransactionItem {
+  id: string;
+  name: string;
+  price: number;
+  qty: number;
+  subtotal: number;
+}
+
 const menuItems: MenuItem[] = [
   { id: "M001", name: "Nasi Goreng", category: "Food", price: 15000, stock: 20 },
   { id: "M002", name: "Es Teh Manis", category: "Beverage", price: 5000, stock: 35 },
@@ -42,19 +50,20 @@ function generateNextId(): string {
 
 function displayMainMenu(): void {
   console.log("\n========================================");
-  console.log("  CANTEEN CASHIER CONSOLE APP (v1.0)");
+  console.log("  CANTEEN CASHIER CONSOLE APP (v1.1)");
   console.log("========================================");
   console.log("1. Add New Menu Item (Create)");
   console.log("2. View All Menu Items (Read)");
   console.log("3. Update Menu Item (Update)");
   console.log("4. Delete Menu Item (Delete)");
   console.log("5. Search Menu Items (Search)");
+  console.log("6. Process Transaction (Cashier)");
   console.log("0. Exit Application");
   console.log("========================================");
 }
 
 // ==========================================
-// 3. CRUD & SEARCH FEATURES
+// 3. CRUD, SEARCH & TRANSACTION FEATURES
 // ==========================================
 
 // [CREATE] Add new menu item with defensive input validation & auto ID
@@ -323,6 +332,152 @@ async function searchMenuItems(): Promise<void> {
   console.log(`📦 Total stock across matched item(s): ${totalFilteredStock} unit(s).`);
 }
 
+// [TRANSACTION] Process customer order, validate stock & payment, update stock, print receipt
+async function processTransaction(): Promise<void> {
+  console.log("\n--- CASHIER TRANSACTION ---");
+
+  if (menuItems.length === 0) {
+    console.log("ℹ️ No menu items available for transaction.");
+    return;
+  }
+
+  console.table(
+    menuItems.map((item) => ({
+      ID: item.id,
+      Name: item.name,
+      Category: item.category,
+      Price: `Rp ${item.price.toLocaleString("id-ID")}`,
+      Stock: item.stock,
+    }))
+  );
+
+  const cart: TransactionItem[] = [];
+  let isOrdering = true;
+
+  while (isOrdering) {
+    const rawId = (
+      await rl.question("\nEnter Menu ID to add (or 'done' to pay, 'cancel' to abort): ")
+    )
+      .trim()
+      .toUpperCase();
+
+    if (rawId === "CANCEL") {
+      console.log("ℹ️ Transaction cancelled.");
+      return;
+    }
+
+    if (rawId === "DONE") {
+      isOrdering = false;
+      break;
+    }
+
+    const selectedItem = menuItems.find((item) => item.id.toUpperCase() === rawId);
+    if (!selectedItem) {
+      console.log(`❌ Error: Menu ID '${rawId}' not found.`);
+      continue;
+    }
+
+    const existingCartItem = cart.find((c) => c.id === selectedItem.id);
+    const alreadyInCart = existingCartItem ? existingCartItem.qty : 0;
+    const availableStock = selectedItem.stock - alreadyInCart;
+
+    if (availableStock <= 0) {
+      console.log(`❌ Error: '${selectedItem.name}' is out of stock.`);
+      continue;
+    }
+
+    const qtyInput = (
+      await rl.question(
+        `Enter quantity for ${selectedItem.name} (Available: ${availableStock}): `
+      )
+    ).trim();
+    const qty = Number(qtyInput);
+
+    if (
+      !qtyInput ||
+      Number.isNaN(qty) ||
+      !Number.isInteger(qty) ||
+      qty <= 0 ||
+      qty > availableStock
+    ) {
+      console.log(
+        `❌ Error: Quantity must be a whole number between 1 and ${availableStock}.`
+      );
+      continue;
+    }
+
+    if (existingCartItem) {
+      existingCartItem.qty += qty;
+      existingCartItem.subtotal = existingCartItem.qty * existingCartItem.price;
+    } else {
+      cart.push({
+        id: selectedItem.id,
+        name: selectedItem.name,
+        price: selectedItem.price,
+        qty,
+        subtotal: selectedItem.price * qty,
+      });
+    }
+
+    console.log(`✅ Added ${qty}x ${selectedItem.name} to order.`);
+  }
+
+  if (cart.length === 0) {
+    console.log("ℹ️ No items in order. Transaction cancelled.");
+    return;
+  }
+
+  let totalBill = 0;
+  for (const item of cart) {
+    totalBill += item.subtotal;
+  }
+
+  console.log("\n--- ORDER SUMMARY ---");
+  console.table(
+    cart.map((item) => ({
+      ID: item.id,
+      Item: item.name,
+      Price: `Rp ${item.price.toLocaleString("id-ID")}`,
+      Qty: item.qty,
+      Subtotal: `Rp ${item.subtotal.toLocaleString("id-ID")}`,
+    }))
+  );
+  console.log(`Total Bill : Rp ${totalBill.toLocaleString("id-ID")}`);
+
+  const payInput = (await rl.question("Enter payment amount (Rp): ")).trim();
+  const payment = Number(payInput);
+
+  if (!payInput || Number.isNaN(payment) || payment < totalBill) {
+    console.log("❌ Error: Insufficient payment amount. Transaction cancelled.");
+    return;
+  }
+
+  // Deduct stock from menuItems after successful payment
+  for (const cartItem of cart) {
+    const menuRecord = menuItems.find((m) => m.id === cartItem.id);
+    if (menuRecord) {
+      menuRecord.stock -= cartItem.qty;
+    }
+  }
+
+  const change = payment - totalBill;
+
+  console.log("\n========================================");
+  console.log("          TRANSACTION RECEIPT           ");
+  console.log("========================================");
+  for (const item of cart) {
+    console.log(
+      `${item.name} (${item.qty}x @ Rp ${item.price.toLocaleString("id-ID")}) = Rp ${item.subtotal.toLocaleString("id-ID")}`
+    );
+  }
+  console.log("----------------------------------------");
+  console.log(`TOTAL   : Rp ${totalBill.toLocaleString("id-ID")}`);
+  console.log(`CASH    : Rp ${payment.toLocaleString("id-ID")}`);
+  console.log(`CHANGE  : Rp ${change.toLocaleString("id-ID")}`);
+  console.log("========================================");
+  console.log("✅ Transaction completed! Menu stock updated.");
+}
+
 // ==========================================
 // 4. MAIN APPLICATION LOOP
 // ==========================================
@@ -332,7 +487,7 @@ async function main(): Promise<void> {
   try {
     while (isRunning) {
       displayMainMenu();
-      const choice = (await rl.question("Select an option (0-5): ")).trim();
+      const choice = (await rl.question("Select an option (0-6): ")).trim();
 
       switch (choice) {
         case "1":
@@ -350,12 +505,15 @@ async function main(): Promise<void> {
         case "5":
           await searchMenuItems();
           break;
+        case "6":
+          await processTransaction();
+          break;
         case "0":
           isRunning = false;
           console.log("\nThank you for using Canteen Cashier Console App. Goodbye!");
           break;
         default:
-          console.log("❌ Invalid option. Please enter a number between 0 and 5.");
+          console.log("❌ Invalid option. Please enter a number between 0 and 6.");
           break;
       }
     }
